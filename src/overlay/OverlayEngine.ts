@@ -44,7 +44,7 @@ export class OverlayEngine {
   private lowBattery = false;
   private ignoring = true;
   private hover: ObjectId | null = null;
-  private snowHold: { x: number; y: number; volume: number; started: number; formed: boolean; lastX: number; lastY: number; vx: number; vy: number } | null = null;
+  private snowHold: { x: number; y: number; volume: number; started: number; formed: boolean; lastX: number; lastY: number; lastT: number; vx: number; vy: number } | null = null;
   private snowmanStack: { x: number; y: number; count: number } | null = null;
   private error = "";
   private stopped = false;
@@ -298,7 +298,7 @@ export class OverlayEngine {
   private onDown = (e: PointerEvent): void => {
     if (getSettings().snowMode && this.world.snowAt(e.clientX, e.clientY)) {
       const volume = this.world.scoopSnow(e.clientX, e.clientY);
-      if (volume > 0) { this.canvas.setPointerCapture(e.pointerId); this.snowHold = { x:e.clientX,y:e.clientY,volume,started:performance.now(),formed:false,lastX:e.clientX,lastY:e.clientY,vx:0,vy:0 }; return; }
+      if (volume > 0) { this.canvas.setPointerCapture(e.pointerId); this.snowHold = { x:e.clientX,y:e.clientY,volume,started:performance.now(),formed:false,lastX:e.clientX,lastY:e.clientY,lastT:performance.now(),vx:0,vy:0 }; return; }
     }
     const id = this.ctl.hit(e.clientX, e.clientY);
     if (!id) return;
@@ -306,7 +306,7 @@ export class OverlayEngine {
     this.ctl.down(id, e.clientX, e.clientY);
   };
   private onMove = (e: PointerEvent): void => {
-    if (this.snowHold) { const h=this.snowHold; const dt=Math.max(0.008,(performance.now()-h.started)/1000); h.vx=(e.clientX-h.lastX)/dt; h.vy=(e.clientY-h.lastY)/dt; h.x=e.clientX; h.y=e.clientY; h.lastX=e.clientX; h.lastY=e.clientY; return; }
+    if (this.snowHold) { const h=this.snowHold; const now=performance.now(); const dt=Math.max(0.008,(now-h.lastT)/1000); h.vx=(e.clientX-h.lastX)/dt; h.vy=(e.clientY-h.lastY)/dt; h.x=e.clientX; h.y=e.clientY; h.lastX=e.clientX; h.lastY=e.clientY; h.lastT=now; return; }
     if (this.ctl.anyHeld()) this.ctl.move(e.clientX, e.clientY);
   };
   private onUp = (e: PointerEvent): void => {
