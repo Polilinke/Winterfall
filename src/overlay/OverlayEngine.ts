@@ -313,7 +313,7 @@ export class OverlayEngine {
     if (this.canvas.hasPointerCapture(e.pointerId)) this.canvas.releasePointerCapture(e.pointerId);
     if (this.snowHold) { const h=this.snowHold; const formed=h.formed || performance.now()-h.started>=3000;
       if (formed && Math.hypot(h.vx,h.vy)>420) this.world.launchBall(h.x,h.y,h.vx*0.72,h.vy*0.72);
-      else if (formed) { const ground=this.world.groundY(h.x); if (this.snowmanStack && Math.abs(this.snowmanStack.x-h.x)<48 && this.snowmanStack.count<3) { this.snowmanStack.count++; this.snowmanStack.y=ground; } else this.snowmanStack={x:h.x,y:ground,count:1}; this.world.placeSnowball(h.x,ground,h.volume); }
+      else if (formed) { const ground=this.world.groundY(h.x); if (Math.abs(h.y-ground)<90) { if (this.snowmanStack && Math.abs(this.snowmanStack.x-h.x)<48 && this.snowmanStack.count<3) { this.snowmanStack.count++; this.snowmanStack.y=ground; } else this.snowmanStack={x:h.x,y:ground,count:1}; this.world.placeSnowball(h.x,ground,h.volume); } else this.world.placeSnowball(h.x,h.y,h.volume); }
       else this.world.placeSnowball(h.x,h.y,h.volume); this.snowHold=null; return; }
     this.ctl.up(e.clientX, e.clientY);
   };
