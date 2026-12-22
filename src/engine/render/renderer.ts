@@ -28,9 +28,22 @@ export class Renderer {
       return out;
     };
     const paintLayer = (l: Layer) => {
+      // Window accumulation is confined to the exposed top-edge strip and its visible
+      // horizontal intervals; it must never paint into the window interior or over a
+      // higher window covering part of this edge.
+      if (l.kind === "window") {
+        ctx.save();
+        ctx.beginPath();
+        const depth = Math.max(4, l.fh.max() + 3);
+        for (let i = 0; i < l.vis.length; i += 2) {
+          ctx.rect(l.vis[i], l.sy - depth, l.vis[i + 1] - l.vis[i], depth + 2);
+        }
+        ctx.clip();
+      }
       if (l.material === "snow") drawSnow(ctx, l, cfg.opacity, cfg.colour);
       else if (l.material === "water") drawWater(ctx, l, world.acc.ripples.get(l.id), world.time);
       else drawLeafLitter(ctx, l);
+      if (l.kind === "window") ctx.restore();
     };
 
     // Ground (screen bottom edge, only when no taskbar sits there).
