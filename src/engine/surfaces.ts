@@ -48,7 +48,7 @@ export function buildSurfaces(
     }
   });
   if (!hasBottomTaskbar) {
-    out.push({ id: GROUND_ID, kind: "ground", x: 0, y: H, w: W, z: GROUND_Z, vis: [] });
+    out.push({ id: GROUND_ID, kind: "ground", x: 0, y: H, w: W, z: GROUND_Z, vis: [0, W] });
   }
 
   for (const w of all) {
