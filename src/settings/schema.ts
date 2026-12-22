@@ -19,6 +19,7 @@ export interface ObjectState {
 export interface Settings {
   version: 2;
   active: boolean;
+  snowMode: boolean;
   environment: EnvironmentId;
   intensity: number; // 0..100
   profile: ProfileId;
@@ -71,6 +72,7 @@ const obj = (enabled = false): ObjectState => ({ enabled, monitor: 0, x: null, y
 export const DEFAULT_SETTINGS: Settings = {
   version: 2,
   active: true,
+  snowMode: false,
   environment: "snow",
   intensity: 58,
   profile: "balanced",

@@ -44,6 +44,8 @@ export class OverlayEngine {
   private lowBattery = false;
   private ignoring = true;
   private hover: ObjectId | null = null;
+  private snowHold: { x: number; y: number; volume: number; started: number; formed: boolean; lastX: number; lastY: number; vx: number; vy: number } | null = null;
+  private snowmanStack: { x: number; y: number; count: number } | null = null;
   private error = "";
   private stopped = false;
   private timers: number[] = [];
@@ -242,7 +244,7 @@ export class OverlayEngine {
     const s = this.canvasScale;
     this.ctx.setTransform(s, 0, 0, s, 0, 0);
     const o = getSettings();
-    this.renderer.draw(this.ctx, this.world, (c) => drawObjects(c, this.ctl, o, this.renderer.sprites, this.world.time, this.hover));
+    this.renderer.draw(this.ctx, this.world, (c) => { drawObjects(c, this.ctl, o, this.renderer.sprites, this.world.time, this.hover); this.drawSnowMode(c, t); });
   };
 
   private emitDiagnostics(): void {
@@ -276,7 +278,8 @@ export class OverlayEngine {
       const y = (c.y - this.origin.y) / this.dpr;
       const hit = this.ctl.hit(x, y);
       this.hover = hit;
-      const wantIgnore = !(hit || this.ctl.anyHeld());
+      const snowTarget = getSettings().snowMode && this.world.snowAt(x, y);
+      const wantIgnore = !(hit || this.ctl.anyHeld() || snowTarget || !!this.snowHold);
       if (wantIgnore !== this.ignoring) await this.setIgnore(wantIgnore);
     } catch (e) {
       this.error = "cursor: " + String(e);
@@ -293,18 +296,35 @@ export class OverlayEngine {
   }
 
   private onDown = (e: PointerEvent): void => {
+    if (getSettings().snowMode && this.world.snowAt(e.clientX, e.clientY)) {
+      const volume = this.world.scoopSnow(e.clientX, e.clientY);
+      if (volume > 0) { this.canvas.setPointerCapture(e.pointerId); this.snowHold = { x:e.clientX,y:e.clientY,volume,started:performance.now(),formed:false,lastX:e.clientX,lastY:e.clientY,vx:0,vy:0 }; return; }
+    }
     const id = this.ctl.hit(e.clientX, e.clientY);
     if (!id) return;
     this.canvas.setPointerCapture(e.pointerId);
     this.ctl.down(id, e.clientX, e.clientY);
   };
   private onMove = (e: PointerEvent): void => {
+    if (this.snowHold) { const h=this.snowHold; const dt=Math.max(0.008,(performance.now()-h.started)/1000); h.vx=(e.clientX-h.lastX)/dt; h.vy=(e.clientY-h.lastY)/dt; h.x=e.clientX; h.y=e.clientY; h.lastX=e.clientX; h.lastY=e.clientY; return; }
     if (this.ctl.anyHeld()) this.ctl.move(e.clientX, e.clientY);
   };
   private onUp = (e: PointerEvent): void => {
     if (this.canvas.hasPointerCapture(e.pointerId)) this.canvas.releasePointerCapture(e.pointerId);
+    if (this.snowHold) { const h=this.snowHold; const formed=h.formed || performance.now()-h.started>=3000;
+      if (formed && Math.hypot(h.vx,h.vy)>420) this.world.launchBall(h.x,h.y,h.vx*0.72,h.vy*0.72);
+      else if (formed) { const ground=this.world.groundY(h.x); if (this.snowmanStack && Math.abs(this.snowmanStack.x-h.x)<48 && this.snowmanStack.count<3) { this.snowmanStack.count++; this.snowmanStack.y=ground; } else this.snowmanStack={x:h.x,y:ground,count:1}; this.world.placeSnowball(h.x,ground,h.volume); }
+      else this.world.placeSnowball(h.x,h.y,h.volume); this.snowHold=null; return; }
     this.ctl.up(e.clientX, e.clientY);
   };
+
+  private drawSnowMode(ctx: CanvasRenderingContext2D, now: number): void {
+    if (this.snowHold) { const h=this.snowHold; h.formed=h.formed || now-h.started>=3000;
+      if (h.formed) { const r=Math.max(7,Math.min(15,Math.sqrt(h.volume)*0.7)); const g=ctx.createRadialGradient(h.x-4,h.y-5,1,h.x,h.y,r); g.addColorStop(0,"#fff"); g.addColorStop(1,"#b9d2e5"); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(h.x,h.y,r,0,Math.PI*2); ctx.fill(); }
+      else { ctx.strokeStyle="rgba(230,245,255,.9)"; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(h.x,h.y,12,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.min(1,(now-h.started)/3000)); ctx.stroke(); }
+    }
+    if (this.snowmanStack) { const {x,y,count}=this.snowmanStack; ctx.fillStyle="#edf7ff"; for(let i=0;i<count;i++){const r=13-i*2;ctx.beginPath();ctx.arc(x,y-r-i*21,r,0,Math.PI*2);ctx.fill();} if(count===3){ctx.fillStyle="#263747";ctx.beginPath();ctx.arc(x-4,y-68,1.5,0,Math.PI*2);ctx.arc(x+4,y-68,1.5,0,Math.PI*2);ctx.fill();} }
+  }
 
   private onObjectClick(id: ObjectId): void {
     const s = getSettings();

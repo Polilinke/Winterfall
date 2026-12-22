@@ -183,8 +183,9 @@ export class World {
     if (!r) return;
     const { layer, chunks } = r;
     for (const c of chunks) {
-      const vx = w.pvx * 0.85 + (this.rand() - 0.5) * (60 + w.shake * 40);
-      const i = this.ps.spawn(K.Clump, layer.sx + c.x, layer.sy - c.top - 1, vx, -this.rand() * 40, Math.sqrt(c.vol) * 0.9 + 1, 8, c.vol);
+      const vx = w.vx * 0.9;
+      const vy = Math.max(28, w.vy * 0.55 + 22);
+      const i = this.ps.spawn(K.Clump, layer.sx + c.x, layer.sy - c.top - 1, vx, vy, Math.sqrt(c.vol) * 0.9 + 1, 8, c.vol);
       if (i >= 0) {
         this.ps.ignore[i] = w.id;
         this.ps.ignoreT[i] = 0.45;
@@ -353,6 +354,44 @@ export class World {
       if (wipe + base > 0 || this.heat.length) f.decay(dt, wipe + base, this.heat.length ? this.warmth : undefined, w.x, w.y);
     }
     for (const id of this.frost.keys()) if (!alive.has(id)) this.frost.delete(id);
+  }
+
+  /** True only when the pointer is over visible accumulated snow. */
+  snowAt(x: number, y: number): boolean {
+    if (this.active !== "snow") return false;
+    for (const surface of this.surfaces) {
+      if (x < surface.x || x > surface.x + surface.w || !isVisibleAt(surface, x)) continue;
+      const layer = this.acc.get(surface.id, "snow");
+      if (!layer) continue;
+      const height = layer.fh.heightAt(x - surface.x);
+      if (height > 0.8 && y >= surface.y - height - 5 && y <= surface.y + 4) return true;
+    }
+    return false;
+  }
+
+  /** Remove only accumulated snow under the pointer. */
+  scoopSnow(x: number, y: number): number {
+    if (!this.snowAt(x, y)) return 0;
+    for (const surface of this.surfaces) {
+      if (x < surface.x || x > surface.x + surface.w || !isVisibleAt(surface, x)) continue;
+      const layer = this.acc.get(surface.id, "snow");
+      if (!layer) continue;
+      const lx = x - surface.x;
+      if (y >= surface.y - layer.fh.heightAt(lx) - 6 && y <= surface.y + 4) return layer.fh.clearRange(lx - 8, lx + 8);
+    }
+    return 0;
+  }
+
+  /** Gently return a snowball to ground/taskbar accumulation. */
+  placeSnowball(x: number, y: number, volume: number): void {
+    let best: Surface | null = null;
+    let bestTop = Infinity;
+    for (const surface of this.surfaces) {
+      if (surface.kind === "window" || x < surface.x || x > surface.x + surface.w || !isVisibleAt(surface, x)) continue;
+      const top = surface.y - this.acc.heightAt(surface, "snow", x);
+      if (top >= y - 24 && top < bestTop) { best = surface; bestTop = top; }
+    }
+    if (best && this.cfg.accumulate && this.active === "snow") this.acc.deposit(best, "snow", x, Math.max(12, volume), this.cfg, { spread: 3, ignoreCap: true });
   }
 
   /** Wipe frost near a screen point. */

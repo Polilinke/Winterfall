@@ -34,6 +34,11 @@ export default function Overview() {
   return (
     <Page title="Overview" lead="Snow, rain and other weather drawn over your desktop. It sits above your windows and never blocks clicks.">
       <canvas ref={canvas} className="preview" role="img" aria-label="Live preview of the current atmosphere" />
+      <Section title="Snow interaction">
+        <Row label="Snow Mode" hint="Interact only with accumulated snow. Hold for 3 seconds to form a snowball; drag and release to place or throw it.">
+          <Toggle checked={s.snowMode} onChange={(v) => patch({ snowMode: v })} label="Snow Mode on" />
+        </Row>
+      </Section>
       <Section title="Atmosphere">
         <Row label="Atmosphere" hint="Turn the overlay on or off. Ctrl+Alt+W does the same from anywhere.">
           <Toggle checked={s.active} onChange={(v) => patch({ active: v })} label="Atmosphere on" />
