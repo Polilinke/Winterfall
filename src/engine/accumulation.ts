@@ -174,15 +174,17 @@ export class Accumulation {
       moved += vol;
       // Move the collected snow forward as a low, horizontal windrow instead of
       // stacking the entire cleared volume into one tall mound.
-      const pushWidth = Math.min(42, Math.max(22, (b - a) * 0.7));
-      const lead = dir > 0 ? b + 5 : a - 5;
-      const samples = 5;
+      // Spread the collected material into a broad, low windrow. A narrow deposit
+      // creates a tall wall at the end of the blade's path, especially on long drags.
+      const pushWidth = Math.min(210, Math.max(96, 78 + Math.sqrt(vol) * 2.2));
+      const lead = dir > 0 ? b + 8 : a - 8;
+      const samples = 14;
       for (let n = 0; n < samples; n++) {
         const t = (n + 0.5) / samples;
         const target = lead + (dir > 0 ? 1 : -1) * t * pushWidth;
-        if (target >= 0 && target <= s.w) {
-          l.fh.deposit(target, vol / samples, { spread: 3, ignoreCap: true });
-        }
+        if (target < 0 || target > s.w) continue;
+        const visible = s.vis.some((edge, i) => i % 2 === 0 && target >= edge - s.x && target <= s.vis[i + 1] - s.x);
+        if (visible) l.fh.deposit(target, vol / samples, { spread: 6, ignoreCap: true });
       }
     }
     void cfg;

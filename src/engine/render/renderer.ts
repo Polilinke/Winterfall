@@ -77,14 +77,23 @@ export class Renderer {
     // The taskbar is above every window.
     for (const s of world.surfaces) if (s.kind === "taskbar") layersFor(s.id).forEach(paintLayer);
 
-    this.drawFog(ctx, world);
+    // Keep interactive desktop objects visible, but clip atmospheric overlays to
+    // exposed desktop space. Falling leaves/snow, fog and projectiles must not paint
+    // across the interior of any application window.
     extras?.(ctx);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, W, H);
+    for (const w of world.tracker.windows.values()) ctx.rect(w.x, w.y, w.w, w.h);
+    ctx.clip("evenodd");
+    this.drawFog(ctx, world);
     this.drawParticles(ctx, world);
     this.drawProjectiles(ctx, world);
     if (world.flash > 0.01) {
       ctx.fillStyle = `rgba(214,224,255,${world.flash * 0.3})`;
       ctx.fillRect(0, 0, W, H);
     }
+    ctx.restore();
   }
 
   private drawFog(ctx: CanvasRenderingContext2D, world: World): void {

@@ -127,7 +127,10 @@ fn enumerate_desktop_windows() -> Vec<DesktopWindow> {
             && rect.top <= monitor_info.rcMonitor.top + 2
             && rect.right >= monitor_info.rcMonitor.right - 2
             && rect.bottom >= monitor_info.rcMonitor.bottom - 2;
-        let is_fullscreen = covers_monitor && (style & (WS_CAPTION | WS_THICKFRAME)) == 0;
+        // Detect by actual monitor coverage rather than window style. Some games,
+        // video players and borderless apps retain caption/frame style bits while
+        // still covering the entire display; those must suppress the desktop overlay.
+        let is_fullscreen = covers_monitor;
 
         output.push(DesktopWindow {
             id: hwnd as usize as u64,
