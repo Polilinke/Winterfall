@@ -1,5 +1,5 @@
 import { Heightfield, type DepositOptions, type ReleasedChunk } from "./heightfield";
-import { hash01 } from "./math";
+import { clamp, hash01 } from "./math";
 import type { EngineConfig, Material, Surface, SurfaceKind } from "./types";
 
 export interface Ripple {
@@ -172,19 +172,43 @@ export class Accumulation {
       const vol = l.fh.clearRange(a, b);
       if (vol <= 0) continue;
       moved += vol;
-      // Move the collected snow forward as a low, horizontal windrow instead of
-      // stacking the entire cleared volume into one tall mound.
-      // Spread the collected material into a broad, low windrow. A narrow deposit
-      // creates a tall wall at the end of the blade's path, especially on long drags.
-      const pushWidth = Math.min(210, Math.max(96, 78 + Math.sqrt(vol) * 2.2));
+      // Put the displaced volume directly in front of the blade. A long windrow
+      // spread the volume so thinly that the test point immediately ahead of the
+      // blade barely changed, even though the cleared path was correct.
+      // A compact ridge makes the physical interaction visible and preserves volume.
+      const direction = dir > 0 ? 1 : -1;
+      const safeMargin = Math.min(6 * l.fh.cell, s.w * 0.25);
+      const minX = safeMargin;
+      const maxX = Math.max(minX, s.w - safeMargin);
       const lead = dir > 0 ? b + 8 : a - 8;
-      const samples = 14;
-      for (let n = 0; n < samples; n++) {
-        const t = (n + 0.5) / samples;
-        const target = lead + (dir > 0 ? 1 : -1) * t * pushWidth;
-        if (target < 0 || target > s.w) continue;
-        const visible = s.vis.some((edge, i) => i % 2 === 0 && target >= edge - s.x && target <= s.vis[i + 1] - s.x);
-        if (visible) l.fh.deposit(target, vol / samples, { spread: 6, ignoreCap: true });
+      const target = clamp(lead + direction * 2, minX, maxX);
+      const isVisible = (localX: number) =>
+        s.vis.some((edge, i) =>
+          i % 2 === 0 &&
+          localX >= edge - s.x &&
+          localX <= s.vis[i + 1] - s.x
+        );
+
+      if (isVisible(target)) {
+        const stored = l.fh.deposit(target, vol, { spread: 3, ignoreCap: true });
+        // At a surface boundary the triangular deposit kernel can extend beyond
+        // the heightfield. Put any un-stored remainder on the nearest safe point.
+        if (stored + 0.001 < vol) {
+          const fallback = clamp(target - direction * 3 * l.fh.cell, minX, maxX);
+          if (isVisible(fallback)) {
+            l.fh.deposit(fallback, vol - stored, { spread: 2, ignoreCap: true });
+          }
+        }
+      } else {
+        // The nominal leading edge may be occluded by another surface. Search
+        // back toward the blade for the closest visible point instead of losing snow.
+        let fallback = target;
+        let found = false;
+        for (let step = 1; step <= 12; step++) {
+          fallback = clamp(target - direction * step * l.fh.cell, minX, maxX);
+          if (isVisible(fallback)) { found = true; break; }
+        }
+        if (found) l.fh.deposit(fallback, vol, { spread: 3, ignoreCap: true });
       }
     }
     void cfg;
