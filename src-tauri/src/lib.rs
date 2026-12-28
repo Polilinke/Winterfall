@@ -31,7 +31,7 @@ fn enumerate_desktop_windows() -> Vec<DesktopWindow> {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         EnumWindows, GetClassNameW, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId,
         GetWindowTextLengthW, GetWindowTextW, IsIconic, IsWindowVisible, IsZoomed,
-        GWL_EXSTYLE, GWL_STYLE, WS_CAPTION, WS_THICKFRAME, WS_EX_TOOLWINDOW,
+        GWL_EXSTYLE, WS_EX_TOOLWINDOW,
     };
 
     unsafe fn class_name(hwnd: windows_sys::Win32::Foundation::HWND) -> String {
@@ -117,7 +117,6 @@ fn enumerate_desktop_windows() -> Vec<DesktopWindow> {
 
         // A maximized window normally leaves the taskbar visible. Only a window without a caption or frame
         // that covers its whole monitor (borderless or exclusive full-screen) counts as full-screen.
-        let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
         let monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
         let mut monitor_info: MONITORINFO = std::mem::zeroed();
         monitor_info.cbSize = size_of::<MONITORINFO>() as u32;
