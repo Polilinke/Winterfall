@@ -172,19 +172,34 @@ export class Accumulation {
       const vol = l.fh.clearRange(a, b);
       if (vol <= 0) continue;
       moved += vol;
-      // Move the collected snow forward as a low, horizontal windrow instead of
-      // stacking the entire cleared volume into one tall mound.
-      // Spread the collected material into a broad, low windrow. A narrow deposit
-      // creates a tall wall at the end of the blade's path, especially on long drags.
-      const pushWidth = Math.min(210, Math.max(96, 78 + Math.sqrt(vol) * 2.2));
+      // Build a compact leading ridge with a short trailing windrow. The previous
+      // 210px spread diluted the displaced snow so much that the blade cleared its
+      // path but failed to heap snow above the original surface depth.
+      // Keep the ridge broad enough to look natural, but concentrate the material
+      // close to the blade so a visible pile forms without an excessively tall wall.
+      const pushWidth = Math.min(165, Math.max(76, 62 + Math.sqrt(vol) * 1.8));
       const lead = dir > 0 ? b + 8 : a - 8;
-      const samples = 14;
+      const samples = 12;
+      const direction = dir > 0 ? 1 : -1;
+      const safeMargin = 6 * l.fh.cell;
+      let deposited = 0;
       for (let n = 0; n < samples; n++) {
         const t = (n + 0.5) / samples;
-        const target = lead + (dir > 0 ? 1 : -1) * t * pushWidth;
-        if (target < 0 || target > s.w) continue;
+        const rawTarget = lead + direction * t * pushWidth;
+        // Keep each spread inside the surface. This avoids silently losing snow
+        // when the blade pushes toward a screen/window edge.
+        const target = clamp(rawTarget, safeMargin, Math.max(safeMargin, s.w - safeMargin));
         const visible = s.vis.some((edge, i) => i % 2 === 0 && target >= edge - s.x && target <= s.vis[i + 1] - s.x);
-        if (visible) l.fh.deposit(target, vol / samples, { spread: 6, ignoreCap: true });
+        if (visible) {
+          const amount = n === samples - 1 ? vol - deposited : vol / samples;
+          deposited += l.fh.deposit(target, amount, { spread: 6, ignoreCap: true });
+        }
+      }
+      // If part of the intended windrow is occluded, retain the remaining material
+      // at the visible leading edge instead of discarding it.
+      if (deposited < vol) {
+        const fallback = clamp(lead + direction * 10, safeMargin, Math.max(safeMargin, s.w - safeMargin));
+        l.fh.deposit(fallback, vol - deposited, { spread: 6, ignoreCap: true });
       }
     }
     void cfg;
