@@ -1,5 +1,5 @@
 import { Heightfield, type DepositOptions, type ReleasedChunk } from "./heightfield";
-import { hash01 } from "./math";
+import { clamp, hash01 } from "./math";
 import type { EngineConfig, Material, Surface, SurfaceKind } from "./types";
 
 export interface Ripple {
