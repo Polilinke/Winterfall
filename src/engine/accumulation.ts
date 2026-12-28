@@ -172,34 +172,43 @@ export class Accumulation {
       const vol = l.fh.clearRange(a, b);
       if (vol <= 0) continue;
       moved += vol;
-      // Build a compact leading ridge with a short trailing windrow. The previous
-      // 210px spread diluted the displaced snow so much that the blade cleared its
-      // path but failed to heap snow above the original surface depth.
-      // Keep the ridge broad enough to look natural, but concentrate the material
-      // close to the blade so a visible pile forms without an excessively tall wall.
-      const pushWidth = Math.min(165, Math.max(76, 62 + Math.sqrt(vol) * 1.8));
-      const lead = dir > 0 ? b + 8 : a - 8;
-      const samples = 12;
+      // Put the displaced volume directly in front of the blade. A long windrow
+      // spread the volume so thinly that the test point immediately ahead of the
+      // blade barely changed, even though the cleared path was correct.
+      // A compact ridge makes the physical interaction visible and preserves volume.
       const direction = dir > 0 ? 1 : -1;
-      const safeMargin = 6 * l.fh.cell;
-      let deposited = 0;
-      for (let n = 0; n < samples; n++) {
-        const t = (n + 0.5) / samples;
-        const rawTarget = lead + direction * t * pushWidth;
-        // Keep each spread inside the surface. This avoids silently losing snow
-        // when the blade pushes toward a screen/window edge.
-        const target = clamp(rawTarget, safeMargin, Math.max(safeMargin, s.w - safeMargin));
-        const visible = s.vis.some((edge, i) => i % 2 === 0 && target >= edge - s.x && target <= s.vis[i + 1] - s.x);
-        if (visible) {
-          const amount = n === samples - 1 ? vol - deposited : vol / samples;
-          deposited += l.fh.deposit(target, amount, { spread: 6, ignoreCap: true });
+      const safeMargin = Math.min(6 * l.fh.cell, s.w * 0.25);
+      const minX = safeMargin;
+      const maxX = Math.max(minX, s.w - safeMargin);
+      const lead = dir > 0 ? b + 8 : a - 8;
+      const target = clamp(lead + direction * 2, minX, maxX);
+      const isVisible = (localX: number) =>
+        s.vis.some((edge, i) =>
+          i % 2 === 0 &&
+          localX >= edge - s.x &&
+          localX <= s.vis[i + 1] - s.x
+        );
+
+      if (isVisible(target)) {
+        const stored = l.fh.deposit(target, vol, { spread: 3, ignoreCap: true });
+        // At a surface boundary the triangular deposit kernel can extend beyond
+        // the heightfield. Put any un-stored remainder on the nearest safe point.
+        if (stored + 0.001 < vol) {
+          const fallback = clamp(target - direction * 3 * l.fh.cell, minX, maxX);
+          if (isVisible(fallback)) {
+            l.fh.deposit(fallback, vol - stored, { spread: 2, ignoreCap: true });
+          }
         }
-      }
-      // If part of the intended windrow is occluded, retain the remaining material
-      // at the visible leading edge instead of discarding it.
-      if (deposited < vol) {
-        const fallback = clamp(lead + direction * 10, safeMargin, Math.max(safeMargin, s.w - safeMargin));
-        l.fh.deposit(fallback, vol - deposited, { spread: 6, ignoreCap: true });
+      } else {
+        // The nominal leading edge may be occluded by another surface. Search
+        // back toward the blade for the closest visible point instead of losing snow.
+        let fallback = target;
+        let found = false;
+        for (let step = 1; step <= 12; step++) {
+          fallback = clamp(target - direction * step * l.fh.cell, minX, maxX);
+          if (isVisible(fallback)) { found = true; break; }
+        }
+        if (found) l.fh.deposit(fallback, vol, { spread: 3, ignoreCap: true });
       }
     }
     void cfg;
